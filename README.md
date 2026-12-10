@@ -64,7 +64,7 @@ The plugin is published on npm. Options are ordered by convenience.
 **Or the dsh CLI** — pin any published version with pnpm's `@version` syntax:
 
 ```bash
-dsh plugin --profile desktop add dsh-prompt-predict@0.2.23
+dsh plugin --profile desktop add dsh-prompt-predict@0.2.24
 ```
 
 Replace `--profile` with your own profile (usually `desktop` on the desktop app, `web` for the web build), then **restart DSH**.
@@ -92,8 +92,8 @@ tarball that is on npm (`shasum` matches the registry), which is handy for offli
 pinning an artifact you can verify:
 
 ```bash
-gh release download v0.2.23 --repo ferrisching/dsh-prompt-predict --pattern '*.tgz'
-dsh plugin --profile desktop add ./dsh-prompt-predict-0.2.23.tgz
+gh release download v0.2.24 --repo ferrisching/dsh-prompt-predict --pattern '*.tgz'
+dsh plugin --profile desktop add ./dsh-prompt-predict-0.2.24.tgz
 ```
 
 Same caveat as the CLI route above: add `"dsh-prompt-predict"` to `dsh.profile.bundles` yourself,
@@ -229,7 +229,7 @@ The client is built from ordered fragments in `client/src/` (`npm run build:clie
 ```bash
 git clone https://github.com/ferrisching/dsh-prompt-predict.git
 cd dsh-prompt-predict
-npm test        # 185 host-side + 261 client render cases
+npm test        # 190 host-side + 261 client render cases
 ```
 
 ```
@@ -243,7 +243,7 @@ npm test        # 185 host-side + 261 client render cases
 ├── client/
 │   └── client.js        Client: composer ghost-text overlay + settings page
 ├── test/
-│   ├── predict.mjs      185 cases: trimming, cleanup, route inheritance, settings validation, degrade-retry, dedup, bilingual errors, HTTP end-to-end
+│   ├── predict.mjs      190 cases: trimming, cleanup, route inheritance, settings validation, degrade-retry, dedup, bilingual errors, HTTP end-to-end
 │   ├── client-render.mjs  261 cases: ghost/settings rendering through a tiny React stand-in, Tab focus matrix, geometry, IME/paste/attachments, both locales
 │   ├── dsh-smoke.mjs      18 real-DSH checks (optional; also hosts the opt-in sidebar probe)
 │   └── README.md          test matrix, real-DSH smoke and right-sidebar probe notes

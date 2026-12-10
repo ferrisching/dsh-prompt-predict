@@ -6,7 +6,7 @@ profile and a browser.
 
 | Command | Scope | Current count |
 |---|---|---|
-| `npm test` | Host logic + client rendering | 185 host + 261 client |
+| `npm test` | Host logic + client rendering | 190 host + 261 client |
 | `npm run test:smoke` | Real DSH via disposable profile, mock LLM and headless Edge/CDP | 23 checks on 0.2.2-rc.5 |
 | `npm run test:sidebar` | Opt-in probe: real DSH + `dsh-better-sidebar`, prints sidebar DOM | diagnostic, no ghost assertion |
 
@@ -15,6 +15,7 @@ profile and a browser.
 | Date | Plugin | DSH | Real-DSH smoke |
 |---|---|---|---|
 | 2026-11-24 | pending-restore branch (based on 0.2.22) | 0.2.2-rc.5 (Windows, headless Edge) | 23/23 pass, including same-round restore and suppression |
+| 2026-12-10 | 0.2.24 | 0.2.2-rc.5 (desktop) | 23/23 pass |
 | 2026-11-24 | 0.2.23 | 0.2.2-rc.5 (desktop nightly) | 23/23 pass |
 | 2026-11-23 | 0.2.22 | 0.2.2-rc.5 (desktop nightly) | 19/19 pass |
 | 2026-11-13 | 0.2.21 | 0.2.2-rc.2 (desktop nightly) | 19/19 pass |

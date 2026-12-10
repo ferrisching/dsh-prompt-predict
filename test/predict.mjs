@@ -87,12 +87,20 @@ let emptyTruncateNext = false;  // 让下一次调用返回「空正文 + max-to
 let emptyStopCount = 0;   // 接下来 N 次返回「空正文 + stop」
 let fullTextNext = false; // 下一次把完整正文放在 text 块（不是 text-delta）
 let nextStreamGate = null;
-function holdNextStream() {
+// 挂住接下来第 skip+1 次模型调用（默认挂住下一次）；skip 用来跳过首轮、只挂住重试
+function holdNextStream(skip = 0) {
   let start, release;
   const started = new Promise((resolve) => { start = resolve; });
   const released = new Promise((resolve) => { release = resolve; });
-  nextStreamGate = { start, released };
+  nextStreamGate = { start, released, skip };
   return { started, release };
+}
+// 取消信号变成 Promise：挂住的假模型靠它在超时/断开时及时退出
+function aborted(signal) {
+  return new Promise((resolve) => {
+    if (signal.aborted) resolve();
+    else signal.addEventListener('abort', () => resolve(), { once: true });
+  });
 }
 const fakeSession = {
   id: 'session-test',
@@ -117,9 +125,16 @@ const fakeCtx = {
       streamCalls.push(options);
       if (nextStreamGate) {
         const gate = nextStreamGate;
-        nextStreamGate = null;
-        gate.start();
-        await gate.released;
+        if (gate.skip > 0) {
+          gate.skip -= 1;   // 这一次先放过，保持挂住状态留给后面的调用
+        } else {
+          nextStreamGate = null;
+          gate.start();
+          // 被挂住期间仍要响应取消：真实模型在超时/断开后会中止，假模型也要如此，
+          // 否则「挂住直到超时」的用例会永远等下去。
+          await Promise.race([gate.released, aborted(options.signal)]);
+          options.signal.throwIfAborted();
+        }
       }
       // 模拟「档位不被模型支持」：带 reasoningEffort 就失败，用于验证降级重试
       if (failWhenEffort && options.reasoningEffort) {
@@ -189,12 +204,14 @@ const fakeCtx = {
       listModelsCalls[provider] = (listModelsCalls[provider] || 0) + 1;
       if (provider === 'slow') return new Promise((resolve) => setTimeout(() => resolve([{ id: 'model-slow' }]), 500));
       if (provider === 'provider-a') return [{ id: 'model-a' }, { id: 'model-b' }];
-      if (provider === 'provider-effort') return [{ id: 'model-r' }];
+      if (provider === 'provider-effort' || provider === 'provider-low-only' || provider === 'provider-no-effort') return [{ id: 'model-r' }];
       if (provider === 'broken') throw new Error('provider unavailable');
       return [];
     },
     async resolveModelInfo(provider) {
       if (provider === 'provider-effort') return { reasoning: { efforts: [{ id: 'off' }, { id: 'minimal' }, { id: 'medium' }, { id: 'high' }] } };
+      if (provider === 'provider-low-only') return { reasoning: { efforts: [{ id: 'low' }, { id: 'high' }, { id: 'max' }] } };
+      if (provider === 'provider-no-effort') return { reasoning: { efforts: [{ id: 'high' }, { id: 'max' }] } };
       return {};
     },
   },
@@ -385,7 +402,7 @@ const ctx = {
     if (id === 'session-dedupe') return fakeSession2;
     if (id === 'session-widen') return fakeSession3;
     if (pendingSessions.has(id)) return pendingSessions.get(id);
-    if (id === 'session-empty-retry' || id === 'session-empty-error' || id === 'session-fulltext' || id === 'session-near' || id === 'session-stream' || id === 'session-stream-retry' || id === 'session-stream-coalesce' || id === 'session-multiline' || id === 'session-stream-error' || id === 'session-prefix' || /^session-lru-\d+$/.test(id)) return { ...fakeSession, id };
+    if (id === 'session-effort-auto' || id === 'session-dedup-hang' || id === 'session-empty-retry' || id === 'session-empty-error' || id === 'session-fulltext' || id === 'session-near' || id === 'session-stream' || id === 'session-stream-retry' || id === 'session-stream-coalesce' || id === 'session-multiline' || id === 'session-stream-error' || id === 'session-prefix' || /^session-lru-\d+$/.test(id)) return { ...fakeSession, id };
     return undefined;
   } },
   llm: fakeCtx.llm,
@@ -607,8 +624,10 @@ await request('/dsh-prompt-predict/settings', 'POST', { multilineSuggestions: tr
 await request('/dsh-prompt-predict/settings', 'POST', { reasoningEffort: 'auto' });
 
 check('「跟随模型默认」保存为 auto', autoEffort.json.ok === true && autoEffort.json.effective.reasoningEffort === 'auto', String(autoEffort.json.effective?.reasoningEffort));
+// 此时设置仍固定在 provider-effort（公布了 off/minimal/medium/high），
+// auto 应自动选最省的 off，而不是什么都不传让模型先写长篇推理。
 await request('/dsh-prompt-predict/suggest', 'POST', { sessionId: 'session-test' });
-check('auto 不向模型传思考深度', captured.reasoningEffort === undefined, String(captured.reasoningEffort));
+check('auto 档位自动选最省的 off，而不是不传参数', captured.reasoningEffort === 'off', String(captured.reasoningEffort));
 
 const autoRoute = await request('/dsh-prompt-predict/settings', 'POST', { provider: 'auto', model: 'auto' });
 check('切回「跟随当前会话模型」', autoRoute.json.ok === true
@@ -771,6 +790,36 @@ check('连续同一条建议触发去重重试',
   && dedupeSecond.json.dedupRetry === true
   && dedupeSecond.json.suggestion !== dedupeFirst.json.suggestion,
   JSON.stringify({ first: dedupeFirst.json.suggestion, second: dedupeSecond.json.suggestion, dedup: dedupeSecond.json.dedupRetry }));
+// auto 档位：不传参数时模型会先写长篇推理，预测因此变慢甚至超时。
+// auto 应自动选模型支持的最省一档；用户显式选择的档位保持不变。
+streamCalls = [];
+await request('/dsh-prompt-predict/settings', 'POST', { provider: 'provider-low-only', model: 'model-r', reasoningEffort: 'auto' });
+const autoLow = await request('/dsh-prompt-predict/suggest', 'POST', { sessionId: 'session-effort-auto' });
+check('auto 档位自动选模型支持的最省一档（low）',
+  autoLow.json.ok === true && streamCalls.at(-1)?.reasoningEffort === 'low',
+  JSON.stringify({ ok: autoLow.json.ok, effort: streamCalls.at(-1)?.reasoningEffort }));
+
+streamCalls = [];
+await request('/dsh-prompt-predict/settings', 'POST', { provider: 'provider-effort', model: 'model-r', reasoningEffort: 'auto' });
+const autoOff = await request('/dsh-prompt-predict/suggest', 'POST', { sessionId: 'session-effort-auto' });
+check('auto 档位优先选 off（关闭思考）',
+  autoOff.json.ok === true && streamCalls.at(-1)?.reasoningEffort === 'off',
+  JSON.stringify({ ok: autoOff.json.ok, effort: streamCalls.at(-1)?.reasoningEffort }));
+
+streamCalls = [];
+await request('/dsh-prompt-predict/settings', 'POST', { provider: 'provider-no-effort', model: 'model-r', reasoningEffort: 'auto' });
+const autoNone = await request('/dsh-prompt-predict/suggest', 'POST', { sessionId: 'session-effort-auto' });
+check('模型没有省的档位时 auto 保持不传参数',
+  autoNone.json.ok === true && streamCalls.at(-1)?.reasoningEffort === undefined,
+  JSON.stringify({ ok: autoNone.json.ok, effort: streamCalls.at(-1)?.reasoningEffort }));
+
+streamCalls = [];
+await request('/dsh-prompt-predict/settings', 'POST', { provider: 'provider-low-only', model: 'model-r', reasoningEffort: 'high' });
+const explicitHigh = await request('/dsh-prompt-predict/suggest', 'POST', { sessionId: 'session-effort-auto' });
+check('用户显式选择的档位不被 auto 覆盖',
+  explicitHigh.json.ok === true && streamCalls.at(-1)?.reasoningEffort === 'high',
+  JSON.stringify({ ok: explicitHigh.json.ok, effort: streamCalls.at(-1)?.reasoningEffort }));
+
 check('去重提示确实进入模型请求',
   streamCalls.some((c) => /Give a DIFFERENT suggestion/.test(c.messages?.[0]?.content?.[0]?.text ?? '')), '');
 
@@ -786,6 +835,24 @@ check('句末标点不同的近重复也触发去重',
   && nearSecond.json.suggestion !== nearFirst.json.suggestion
   && streamCalls.length === 2,
   JSON.stringify({ first: nearFirst.json.suggestion, second: nearSecond.json.suggestion, calls: streamCalls.length }));
+
+// 去重重试共用同一个超时：模型一直不响应时，不能把已经拿到的建议一起丢掉。
+// 长会话里模型容易复读，重试又更慢，这正是「一直预测超时」的成因。
+customText = '"固定原文建议"';
+customRetryText = null;
+// 用全新会话：第一次调用建立「上一条建议」的记忆，第二次才会触发去重重试
+await request('/dsh-prompt-predict/suggest', 'POST', { sessionId: 'session-dedup-hang' });
+await request('/dsh-prompt-predict/settings', 'POST', { timeoutMs: 1500 });
+const timeoutGate = holdNextStream(1);     // 放过首轮，只挂住「换一条」那一次请求
+const hungRetryPromise = request('/dsh-prompt-predict/suggest', 'POST', { sessionId: 'session-dedup-hang' });
+await timeoutGate.started;                // 等到重试真的被挂住
+const hungRetry = await hungRetryPromise; // 重试一直不响应，直到超时
+timeoutGate.release();
+check('去重重试超时后仍返回已拿到的建议',
+  hungRetry.json.ok === true && hungRetry.json.suggestion === '固定原文建议' && hungRetry.json.dedupRetry !== true,
+  JSON.stringify({ ok: hungRetry.json.ok, suggestion: hungRetry.json.suggestion, reason: hungRetry.json.reason }));
+await request('/dsh-prompt-predict/settings', 'POST', { timeoutMs: 3000 });
+customText = null;
 
 // LRU：会话记忆有上限，最久未用的会话会被淘汰，最近使用的仍在
 customText = '"固定建议"';

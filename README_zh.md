@@ -65,7 +65,7 @@
 **或者用 dsh CLI**——想装某个已发布版本就用 pnpm 的 `@版本` 语法：
 
 ```bash
-dsh plugin --profile desktop add dsh-prompt-predict@0.2.23
+dsh plugin --profile desktop add dsh-prompt-predict@0.2.24
 ```
 
 `--profile` 换成你自己的 profile（桌面端一般是 `desktop`，Web 端是 `web`），**装完重启 DSH 生效**。
@@ -91,8 +91,8 @@ dsh plugin --profile desktop add dsh-prompt-predict@latest
 **完全一致**的 tarball（`shasum` 与 registry 相同），适合离线机器或需要自行校验产物的场景：
 
 ```bash
-gh release download v0.2.23 --repo ferrisching/dsh-prompt-predict --pattern '*.tgz'
-dsh plugin --profile desktop add ./dsh-prompt-predict-0.2.23.tgz
+gh release download v0.2.24 --repo ferrisching/dsh-prompt-predict --pattern '*.tgz'
+dsh plugin --profile desktop add ./dsh-prompt-predict-0.2.24.tgz
 ```
 
 与上面 CLI 路径同样的注意点：请自己把 `"dsh-prompt-predict"` 加进 `dsh.profile.bundles`，
@@ -228,7 +228,7 @@ pnpm add /path/to/dsh-prompt-predict
 ```bash
 git clone https://github.com/ferrisching/dsh-prompt-predict.git
 cd dsh-prompt-predict
-npm test        # 185 项 Host 端 + 261 项客户端渲染
+npm test        # 190 项 Host 端 + 261 项客户端渲染
 ```
 
 ```
@@ -242,7 +242,7 @@ npm test        # 185 项 Host 端 + 261 项客户端渲染
 ├── client/
 │   └── client.js        客户端：输入框 ghost text 覆盖层 + 设置页
 ├── test/
-│   ├── predict.mjs      185 项用例：文本裁剪、建议清洗、路由继承、设置校验、降级重试、去重、双语错误、接口端到端
+│   ├── predict.mjs      190 项用例：文本裁剪、建议清洗、路由继承、设置校验、降级重试、去重、双语错误、接口端到端
 │   ├── client-render.mjs  261 项用例：极简 React 替身渲染 ghost/设置页，覆盖 Tab 焦点矩阵、几何、输入法/粘贴/附件、中英双语
 │   ├── dsh-smoke.mjs      18 项真实 DSH 检查（可选；也承载 opt-in 右侧栏探针）
 │   └── README.md          测试矩阵、真实 DSH 冒烟与右侧栏探针说明

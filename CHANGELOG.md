@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 [中文](CHANGELOG_zh.md)
 
+## [0.2.24] — 2026-12-10
+
+### Fixed
+
+- **Automatic effort no longer means "no effort".** With reasoning effort set to *follow the model default*, the helper call used to send no effort at all, so the model reasoned at length before producing a very short suggestion — the request often took 20–30 seconds and could time out. The plugin now looks up the supported levels and sends the cheapest one (`off`, then `minimal`/`low`). An explicit level is still honoured, and models that publish no level keep the previous behaviour. Measured on a `glm-5.4` gateway: 2.7–4.7 s with no level, about 1 s at `low`.
+- **A slow dedup retry keeps the suggestion it already has.** Retries share one deadline, and a timeout used to discard the suggestion already generated. When the round is still current, the first suggestion is now returned instead of failing.
+
 ## [0.2.23] — 2026-11-24
 
 ### Added
