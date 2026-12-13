@@ -709,6 +709,18 @@ check('空草稿时渲染出 ghost 节点', hasGhost(dock.tree), `tree.type=${do
   ndjsonLines = null;
 }
 
+// 请求路径用绝对路径：不依赖页面 URL 的深度（桌面端经 dsh-app:// 转发，
+// 未来若把界面放到子路径下，相对路径会解析到错误的 pathname）。
+{
+  const inst = setup();
+  const view = mount(inst.react, inst.registered['conversation.composer.dock'].Component, () => makeProps(''));
+  await view.settle(6);
+  const pluginCalls = inst.env.fetchCalls.filter((c) => c.url.includes('dsh-prompt-predict/'));
+  check('客户端用绝对路径请求 host 路由',
+    pluginCalls.length > 0 && pluginCalls.every((c) => c.url.startsWith('/dsh-prompt-predict/')),
+    JSON.stringify(pluginCalls.map((c) => c.url).slice(0, 3)));
+}
+
 // ①c 流式 error 事件必须收回已经显示的半句 ghost
 {
   ndjsonLines = [

@@ -116,7 +116,7 @@
       var opts = body === undefined
         ? { headers: langHeader }
         : { method: "POST", headers: Object.assign({ "content-type": "application/json" }, langHeader), body: JSON.stringify(body) };
-      return fetch("./dsh-prompt-predict/" + path, Object.assign(opts, options, { signal: controller.signal }))
+      return fetch("/dsh-prompt-predict/" + path, Object.assign(opts, options, { signal: controller.signal }))
         .then(function (r) { return r.json(); })
         .finally(function () { clearTimeout(timer); });
     }
@@ -143,7 +143,7 @@
         signal: controller.signal,
       };
       var emit = function (event) { try { onEvent(event); } catch { /* 单个事件渲染失败不影响流 */ } };
-      return fetch("./dsh-prompt-predict/" + path, opts).then(function (r) {
+      return fetch("/dsh-prompt-predict/" + path, opts).then(function (r) {
         var type = r && r.headers && typeof r.headers.get === "function" ? (r.headers.get("content-type") || "") : "";
         if (r && r.body && typeof r.body.getReader === "function" && type.indexOf("application/x-ndjson") !== -1) {
           var reader = r.body.getReader();

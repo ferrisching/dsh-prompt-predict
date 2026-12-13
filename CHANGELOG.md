@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 [中文](CHANGELOG_zh.md)
 
+## [0.2.25] — 2026-12-13
+
+### Fixed
+
+- **Plugins load again on DSH 0.3.** DSH 0.3 removed `connection.requestRejection` from `ctx.connection` (authentication moved to the web layer). The plugin treated a missing method as "reject", so every request came back as `403 forbidden` and the settings page sat on "Loading…" forever. Requests are now allowed through when that method is absent; hosts that still provide it behave as before.
+- **A failed settings load is visible instead of hanging.** The settings page shows the real reason when `/status` fails, rather than staying on "Loading…".
+
+### Changed
+
+- Client requests use absolute paths (`/dsh-prompt-predict/…`) so they do not depend on the page URL depth.
+
 ## [0.2.24] — 2026-12-10
 
 ### Fixed

@@ -88,6 +88,7 @@ window.__ModuleLoader__.load({
         "settings.actionFailed": "操作失败",
         "settings.resetDone": "已恢复默认",
         "settings.loading": "加载中…",
+        "settings.loadFailed": "设置加载失败：{detail}",
         "settings.pause": "暂停预测",
         "settings.pauseStart": "暂停",
         "settings.pauseResume": "立即恢复",
@@ -232,6 +233,7 @@ window.__ModuleLoader__.load({
         "settings.actionFailed": "Action failed",
         "settings.resetDone": "Defaults restored",
         "settings.loading": "Loading…",
+        "settings.loadFailed": "Could not load settings: {detail}",
         "settings.pause": "Pause",
         "settings.pauseStart": "Pause",
         "settings.pauseResume": "Resume now",
@@ -574,7 +576,7 @@ window.__ModuleLoader__.load({
       var opts = body === undefined
         ? { headers: langHeader }
         : { method: "POST", headers: Object.assign({ "content-type": "application/json" }, langHeader), body: JSON.stringify(body) };
-      return fetch("./dsh-prompt-predict/" + path, Object.assign(opts, options, { signal: controller.signal }))
+      return fetch("/dsh-prompt-predict/" + path, Object.assign(opts, options, { signal: controller.signal }))
         .then(function (r) { return r.json(); })
         .finally(function () { clearTimeout(timer); });
     }
@@ -601,7 +603,7 @@ window.__ModuleLoader__.load({
         signal: controller.signal,
       };
       var emit = function (event) { try { onEvent(event); } catch { /* 单个事件渲染失败不影响流 */ } };
-      return fetch("./dsh-prompt-predict/" + path, opts).then(function (r) {
+      return fetch("/dsh-prompt-predict/" + path, opts).then(function (r) {
         var type = r && r.headers && typeof r.headers.get === "function" ? (r.headers.get("content-type") || "") : "";
         if (r && r.body && typeof r.body.getReader === "function" && type.indexOf("application/x-ndjson") !== -1) {
           var reader = r.body.getReader();
@@ -2561,7 +2563,7 @@ window.__ModuleLoader__.load({
         // 带上当前会话 id：这样「跟随会话模型」时档位下拉拿到的是会话真实模型，
         // 而不是全局默认模型——两者不同时会让用户选到不被支持的档位。
         api("status" + (currentLiveSessionId() ? "?sessionId=" + encodeURIComponent(currentLiveSessionId()) : "")).then(function (j) {
-          if (!j || !j.ok) return;
+          if (!j || !j.ok) { setMsg({ ok: false, text: tt(t, "settings.loadFailed", { detail: (j && j.reason) || "-" }) }); return; }
           setSt(j);
           if (j.version) setPluginVersion(String(j.version));
           var eff = j.effective || {};
@@ -2582,7 +2584,7 @@ window.__ModuleLoader__.load({
           var stored = trimHistoryToLimit(historyLimit);
           setHistory(stored);
           setEffort(eff.reasoningEffort || "off");
-        }).catch(function () { });
+        }).catch(function (e) { setMsg({ ok: false, text: tt(t, "settings.loadFailed", { detail: String((e && e.message) || e).slice(0, 160) }) }); });
         api("catalog").then(function (j) {
           if (j && j.ok) { setCat(j.groups || []); setCatalogError(""); }
           else setCatalogError((j && j.reason) || tt(t, "settings.catalogFailed"));
@@ -2717,7 +2719,9 @@ window.__ModuleLoader__.load({
         }).finally(function () { setBusy(false); });
       }
 
-      if (!st) return h("div", { style: SS.card, dir: "auto" }, h("p", { style: SS.muted }, tt(t, "settings.loading")));
+      if (!st) return h("div", { style: SS.card, dir: "auto" },
+        h("p", { style: SS.muted }, tt(t, "settings.loading")),
+        msg ? h("p", { style: SS.err, "data-prompt-predict-load-error": "true" }, msg.text) : null);
       var eff = st.effective || {};
       var enabled = eff.enabled !== false;
       var minimalDisplayHintId = "dsh-prompt-predict-minimal-display-hint";

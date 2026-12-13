@@ -1136,6 +1136,36 @@ check('不带语言头时回落中文', /上下文预算/.test(noHeader.json.rea
   check('旧 Host 缺持久轮次数据时仍可生成，避免不安全的会话级恢复', unsupported.ok === true && !unsupported.round && !unsupported.restored);
 }
 
+// DSH 0.3 的 ctx.connection 只有 rpc，没有 requestRejection。此前插件在方法缺失时
+// 兜底返回 403，导致设置页一直「加载中」。宿主的 web 层已鉴权，能到达 handler 的请求应放行。
+{
+  let routeNoGuard;
+  const ctxNoGuard = {
+    sessions: { get: (id) => (id === 'session-test' ? fakeSession : undefined) },
+    llm: fakeCtx.llm,
+    agentDefaultModel: fakeCtx.agentDefaultModel,
+    connection: {},  // 没有 requestRejection
+    webServer: { register: (value) => { routeNoGuard = value; return () => {}; } },
+  };
+  apply(ctxNoGuard, { timeoutMs: 3000, catalogTimeoutMs: 100 });
+  const srv = http.createServer((req, res) => routeNoGuard.handler(req, res));
+  await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve));
+  const port2 = srv.address().port;
+  const statusRes = await new Promise((resolve, reject) => {
+    const r = http.request({ host: '127.0.0.1', port: port2, path: '/dsh-prompt-predict/status', method: 'GET' }, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => resolve({ status: res.statusCode, json: JSON.parse(Buffer.concat(chunks).toString('utf8')) }));
+    });
+    r.on('error', reject);
+    r.end();
+  });
+  check('宿主没有 requestRejection 时放行（DSH 0.3）',
+    statusRes.status === 200 && statusRes.json.ok === true,
+    JSON.stringify({ status: statusRes.status, ok: statusRes.json?.ok, reason: statusRes.json?.reason }));
+  await new Promise((resolve) => srv.close(resolve));
+}
+
 await new Promise((resolve) => server.close(resolve));
 for (const cleanup of cleanups) cleanup();
 check('dispose 注销路由', cleaned, String(cleaned));

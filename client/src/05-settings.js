@@ -146,7 +146,7 @@
         // 带上当前会话 id：这样「跟随会话模型」时档位下拉拿到的是会话真实模型，
         // 而不是全局默认模型——两者不同时会让用户选到不被支持的档位。
         api("status" + (currentLiveSessionId() ? "?sessionId=" + encodeURIComponent(currentLiveSessionId()) : "")).then(function (j) {
-          if (!j || !j.ok) return;
+          if (!j || !j.ok) { setMsg({ ok: false, text: tt(t, "settings.loadFailed", { detail: (j && j.reason) || "-" }) }); return; }
           setSt(j);
           if (j.version) setPluginVersion(String(j.version));
           var eff = j.effective || {};
@@ -167,7 +167,7 @@
           var stored = trimHistoryToLimit(historyLimit);
           setHistory(stored);
           setEffort(eff.reasoningEffort || "off");
-        }).catch(function () { });
+        }).catch(function (e) { setMsg({ ok: false, text: tt(t, "settings.loadFailed", { detail: String((e && e.message) || e).slice(0, 160) }) }); });
         api("catalog").then(function (j) {
           if (j && j.ok) { setCat(j.groups || []); setCatalogError(""); }
           else setCatalogError((j && j.reason) || tt(t, "settings.catalogFailed"));
@@ -302,7 +302,9 @@
         }).finally(function () { setBusy(false); });
       }
 
-      if (!st) return h("div", { style: SS.card, dir: "auto" }, h("p", { style: SS.muted }, tt(t, "settings.loading")));
+      if (!st) return h("div", { style: SS.card, dir: "auto" },
+        h("p", { style: SS.muted }, tt(t, "settings.loading")),
+        msg ? h("p", { style: SS.err, "data-prompt-predict-load-error": "true" }, msg.text) : null);
       var eff = st.effective || {};
       var enabled = eff.enabled !== false;
       var minimalDisplayHintId = "dsh-prompt-predict-minimal-display-hint";
