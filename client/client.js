@@ -1297,6 +1297,32 @@ window.__ModuleLoader__.load({
       return bits.join(" · ");
     }
 
+    // 启动遮罩可能比建议更晚消失。跟随实际定位到的编辑器同步占位符，
+    // 节点被替换或灰字收起时只还原自己改过的样式。
+    function syncPlaceholders(ed, hidden) {
+      var current = new Set();
+      var scope = ed && ed.parentElement;
+      for (var depth = 0; depth < 3 && scope && scope.querySelectorAll; depth += 1) {
+        // 主题可能把占位符放在外层，但不能越过多个输入框的共同祖先。
+        if (scope.querySelectorAll('[data-composer-input]').length > 1) break;
+        var nodes = scope.querySelectorAll('[data-composer-placeholder], [data-dsh-synthetic-placeholder], [class*="placeholder"], [data-placeholder]');
+        Array.prototype.forEach.call(nodes, function (node) {
+          if (node === ed || ed.contains(node) || node.contains(ed)) return;
+          current.add(node);
+          // 同一个节点可在多层命中。重复写 style 还会触发下一次测量。
+          if (node.style.visibility === "hidden") return;
+          hidden.set(node, node.style.visibility);
+          node.style.visibility = "hidden";
+        });
+        scope = scope.parentElement;
+      }
+      hidden.forEach(function (old, node) {
+        if (current.has(node)) return;
+        if (node.style.visibility === "hidden") node.style.visibility = old;
+        hidden.delete(node);
+      });
+    }
+
     // 行内 ghost text 覆盖层：不写进 Lexical，只有 Tab/点击采纳时才 insertText。
     function GhostOverlay(props) {
       var suggestion = props.suggestion;
@@ -1318,6 +1344,15 @@ window.__ModuleLoader__.load({
       var minimalDisplay = props.minimalDisplay === true;
       var _dp = useState(false), desktopPointer = _dp[0], setDesktopPointer = _dp[1];
       var showControls = !minimalDisplay || !desktopPointer;
+
+      var placeholders = useRef(new Map());
+      useLayoutEffect(function () {
+        syncPlaceholders(pos && pos.editor, placeholders.current);
+      }, [pos]);
+      useLayoutEffect(function () {
+        var hidden = placeholders.current;
+        return function () { syncPlaceholders(null, hidden); };
+      }, []);
 
       // 混合设备即使以鼠标为主指针，也要为触屏保留可点按的按钮。
       useLayoutEffect(function () {
@@ -1391,6 +1426,7 @@ window.__ModuleLoader__.load({
           width = Math.min(width, Math.max(40, scopeRect.width - padLeft - padRight - 4));
         }
         setPos({
+          editor: ed,
           left: left,
           top: top,
           width: width,
@@ -1452,27 +1488,6 @@ window.__ModuleLoader__.load({
           window.removeEventListener("scroll", measure, true);
         };
       }, [measure, suggestion]);
-
-      useEffect(function () {
-        var ed = findEditor(sessionId);
-        if (!ed) return;
-        var hidden = [];
-        var scope = ed.parentElement;
-        for (var depth = 0; depth < 3 && scope; depth += 1) {
-          try {
-            var list = typeof scope.querySelectorAll === "function"
-              ? Array.prototype.slice.call(scope.querySelectorAll('[class*="placeholder"], [data-placeholder], [data-dsh-synthetic-placeholder]'))
-              : [];
-            list.forEach(function (node) {
-              if (!node || !node.style || node === ed) return;
-              hidden.push({ node: node, old: node.style.visibility });
-              node.style.visibility = "hidden";
-            });
-          } catch { /* 查询失败就跳过 */ }
-          scope = scope.parentElement;
-        }
-        return function () { hidden.forEach(function (item) { item.node.style.visibility = item.old; }); };
-      }, [sessionId, suggestion]);
 
       // ghost 是浮层，不参与输入框排版：主题一旦把 [data-composer-input] 压成一行高
       // （例如 dsh-claude-style 的 min-height:24px + overflow:hidden），换行的建议和它后面的
