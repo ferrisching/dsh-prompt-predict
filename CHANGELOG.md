@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 [中文](CHANGELOG_zh.md)
 
+## [0.2.26] — 2026-12-18
+
+### Fixed
+
+- **Restored suggestions no longer overlap the composer placeholder (#12).** When a cached suggestion came back while the startup overlay was still covering the editor, placeholder visibility was only re-evaluated on session or suggestion changes, so once the overlay disappeared both the ghost text and the native placeholder were visible. Placeholder visibility now follows the editor chosen by the current measurement and is restored when the ghost is dismissed or unmounted; repeated matches across ancestor levels no longer restore a node to `hidden` after `Esc`.
+
 ## [0.2.25] — 2026-12-13
 
 ### Fixed

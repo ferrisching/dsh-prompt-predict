@@ -435,9 +435,35 @@ check('真实 DSH：焦点在外部输入框时 Tab 不采纳', s.text === '' &&
 // 待用的原句在新页面恢复，即使 mock 恰好总返回同一句，也不能悄悄重问。
 const pendingText = (await state()).ghost;
 const beforeRestore = predictionCount();
+// 在刷新时模拟启动动画。等缓存建议返回后只移除遮罩，不切会话、不触发 resize。
+await send('Page.enable');
+const { identifier } = await send('Page.addScriptToEvaluateOnNewDocument', { source: `
+  document.addEventListener('DOMContentLoaded', () => {
+    const cover = document.createElement('div');
+    cover.id = 'pp-startup-cover';
+    cover.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:white';
+    document.body.appendChild(cover);
+  }, { once: true });
+` });
 const pendingReload = await reloadComposer();
+await send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
 await waitForCacheReply(pendingReload, (r) => r.restored === true && r.suggestion === pendingText, 'restore');
+const placeholderVisibility = () => evalInPage(`(() => {
+  const ed = document.querySelector('[data-composer-input="true"]');
+  const ph = ed.parentElement.querySelector('[data-composer-placeholder], [class*="placeholder"]');
+  return ph && getComputedStyle(ph).visibility;
+})()`);
+await sleep(500); // 让客户端在遮罩仍在时完成首次渲染
+const covered = await evalInPage(`(() => {
+  const r = document.querySelector('[data-composer-input="true"]').getBoundingClientRect();
+  return document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(r.height / 2, 20))?.id === 'pp-startup-cover';
+})()`);
+check('真实 DSH：启动遮罩挡住输入框时不绘制已恢复的灰字',
+  covered && !(await state()).ghost && await placeholderVisibility() === 'visible');
+await evalInPage(`document.getElementById('pp-startup-cover')?.remove()`);
 await waitFor(async () => (await state()).ghost === pendingText);
+check('真实 DSH：遮罩移除后仅显示灰字，草稿仍为空',
+  await placeholderVisibility() === 'hidden' && (await state()).text === '');
 check('真实 DSH：未处理的灰字刷新后原样恢复，零额外模型调用', predictionCount() === beforeRestore);
 
 // composer 聚焦时 Tab 采纳
@@ -507,6 +533,7 @@ const beforeEscReload = predictionCount();
 await focusEditor();
 await pressKey('Escape', 'Escape', 27);
 await waitFor(async () => !(await state()).ghost);
+check('真实 DSH：Esc 忽略后默认提示恢复', await placeholderVisibility() === 'visible');
 await expectConsumed(await reloadComposer(), beforeEscReload, 'Esc');
 
 // 多行代码预测：再发一条带标记的消息，mock 对这次预测返回代码块

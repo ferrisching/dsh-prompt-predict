@@ -809,6 +809,56 @@ check('长建议不被省略号截断（宽度取自输入框、允许折行）'
   inst.env.editor.getBoundingClientRect = () => ({ left: 100, top: 200, width: 400, height: 40 });
 }
 
+// 重开会话时，缓存建议可能先于启动遮罩返回。移除遮罩只能触发重新测量，
+// 不会改变 sessionId 或建议内容；此时才应隐藏同一输入框的占位符。
+{
+  const inst = setup();
+  const { document, editor, mutationObservers } = inst.env;
+  inst.env.route = (url) => url.endsWith('/suggest')
+    ? jsonResponse({ ok: true, restored: true, suggestion: '恢复的建议' }) : null;
+  const cover = { closest: () => null };
+  const hint = (visibility = '') => ({ style: { visibility }, contains: () => false });
+  const original = hint('visible');
+  const replacement = hint();
+  const themed = hint();
+  const other = hint();
+  let hit = cover;
+  let placeholder = original;
+  document.querySelectorAll = (sel) => sel.includes('data-composer-input') ? [editor] : [];
+  document.elementFromPoint = () => hit;
+  // 相邻祖先会重复匹配同一节点，最外层还有另一个输入框。
+  const scope = (nodes, inputs, parentElement) => ({
+    parentElement,
+    querySelectorAll: (sel) => sel.includes('data-composer-input') ? inputs : nodes(),
+  });
+  const outer = scope(() => [placeholder, themed, other], [editor, {}]);
+  const parent = scope(() => [placeholder, themed], [editor], outer);
+  editor.parentElement = scope(() => [editor, placeholder], [editor], parent);
+  const view = mount(inst.react, inst.registered['conversation.composer.dock'].Component, () => makeProps(''));
+  // 手动分帧，避免替身在测量回调里同步重入 render、重新执行挂载效果。
+  inst.react.setOnChange(() => {});
+  const remeasure = async () => {
+    mutationObservers.forEach((observer) => observer.trigger([]));
+    await view.settle(4);
+  };
+  await view.settle(4);
+  check('遮罩仍在时不显示灰字、不隐藏占位符',
+    suggestCallsOf(inst.env).length === 1 && !hasGhost(view.tree) && original.style.visibility === 'visible');
+  hit = editor;
+  await remeasure();
+  check('遮罩移除后同一条灰字与默认提示互斥，不重新请求',
+    ghostText(view.tree) === '恢复的建议' && original.style.visibility === 'hidden' && suggestCallsOf(inst.env).length === 1);
+  check('同时隐藏主题提示，不影响编辑器或旁边的输入框',
+    themed.style.visibility === 'hidden' && !editor.style.visibility && other.style.visibility === '');
+  placeholder = replacement;
+  await remeasure();
+  check('占位符换节点时还原旧节点、隐藏新节点',
+    original.style.visibility === 'visible' && replacement.style.visibility === 'hidden');
+  inst.react.unmount();
+  check('灰字卸载时还原原始可见性，不重复保存 hidden',
+    replacement.style.visibility === '' && themed.style.visibility === '');
+}
+
 // ③c 主题把输入框压成一行高（dsh-claude-style 的 min-height:24px + overflow:hidden）时，
 // ghost 是浮层、不参与排版，换行的建议会把 Tab / ↻ / Esc 提示条挤出输入框，正好盖住
 // 输入框下方「完全权限」那一排按钮。这里守住：两行 ghost 要把输入框临时撑到 ghost 高度，

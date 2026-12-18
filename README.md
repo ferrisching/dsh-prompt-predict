@@ -10,7 +10,7 @@
   <a href="https://www.npmjs.com/package/dsh-prompt-predict"><img alt="npm version" src="https://img.shields.io/npm/v/dsh-prompt-predict" /></a>
   <a href="https://www.npmjs.com/package/dsh-prompt-predict"><img alt="npm downloads" src="https://img.shields.io/npm/dm/dsh-prompt-predict" /></a>
   <a href="https://github.com/ferrisching/dsh-prompt-predict/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/ferrisching/dsh-prompt-predict" /></a>
-  <img alt="Verified on DSH 0.3.0-rc.1" src="https://img.shields.io/badge/DSH-0.3.0--rc.1-4d6bfe" />
+  <img alt="Verified on DSH 0.3.0-rc.4" src="https://img.shields.io/badge/DSH-0.3.0--rc.4-4d6bfe" />
   <img alt="Zero runtime dependencies" src="https://img.shields.io/badge/dependencies-zero%20runtime-41ba41" />
   <img alt="Host + client plugin" src="https://img.shields.io/badge/shape-host%20%2B%20client-8250df" />
   <a href="./LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-yellow.svg" /></a>
@@ -64,7 +64,7 @@ The plugin is published on npm. Options are ordered by convenience.
 **Or the dsh CLI** — pin any published version with pnpm's `@version` syntax:
 
 ```bash
-dsh plugin --profile desktop add dsh-prompt-predict@0.2.25
+dsh plugin --profile desktop add dsh-prompt-predict@0.2.26
 ```
 
 Replace `--profile` with your own profile (usually `desktop` on the desktop app, `web` for the web build), then **restart DSH**.
@@ -92,8 +92,8 @@ tarball that is on npm (`shasum` matches the registry), which is handy for offli
 pinning an artifact you can verify:
 
 ```bash
-gh release download v0.2.25 --repo ferrisching/dsh-prompt-predict --pattern '*.tgz'
-dsh plugin --profile desktop add ./dsh-prompt-predict-0.2.25.tgz
+gh release download v0.2.26 --repo ferrisching/dsh-prompt-predict --pattern '*.tgz'
+dsh plugin --profile desktop add ./dsh-prompt-predict-0.2.26.tgz
 ```
 
 Same caveat as the CLI route above: add `"dsh-prompt-predict"` to `dsh.profile.bundles` yourself,
@@ -129,7 +129,7 @@ Then open that profile's `package.json` and add `"dsh-prompt-predict"` to the `d
 
 ### Requirements
 
-- Verified on **DSH `0.3.0-rc.1`** (web build; the desktop app runs the same host and client code)
+- Verified on **DSH `0.3.0-rc.4`** (web build; the desktop app runs the same host and client code)
 - `node` / `pnpm`: the install script prefers DSH's own runtime under `~/.dsh/dsh-runtimes/*/dependencies` and only falls back to `PATH`
 - macOS / Linux; Windows untested
 
@@ -229,7 +229,7 @@ The client is built from ordered fragments in `client/src/` (`npm run build:clie
 ```bash
 git clone https://github.com/ferrisching/dsh-prompt-predict.git
 cd dsh-prompt-predict
-npm test        # 190 host-side + 261 client render cases
+npm test        # 191 host-side + 267 client render cases
 ```
 
 ```
@@ -243,8 +243,8 @@ npm test        # 190 host-side + 261 client render cases
 ├── client/
 │   └── client.js        Client: composer ghost-text overlay + settings page
 ├── test/
-│   ├── predict.mjs      190 cases: trimming, cleanup, route inheritance, settings validation, degrade-retry, dedup, bilingual errors, HTTP end-to-end
-│   ├── client-render.mjs  261 cases: ghost/settings rendering through a tiny React stand-in, Tab focus matrix, geometry, IME/paste/attachments, both locales
+│   ├── predict.mjs      191 cases: trimming, cleanup, route inheritance, settings validation, degrade-retry, dedup, bilingual errors, HTTP end-to-end
+│   ├── client-render.mjs  267 cases: ghost/settings rendering through a tiny React stand-in, Tab focus matrix, geometry, IME/paste/attachments, both locales
 │   ├── dsh-smoke.mjs      18 real-DSH checks (optional; also hosts the opt-in sidebar probe)
 │   └── README.md          test matrix, real-DSH smoke and right-sidebar probe notes
 ├── scripts/
@@ -313,7 +313,7 @@ The tests need no DSH runtime: a fake ctx plus a local HTTP server cover route r
 
 ## ⚠️ Known limitations
 
-- Verified only on DSH `0.3.0-rc.1`; other versions untested
+- Verified only on DSH `0.3.0-rc.4`; other versions untested
 - Depends on the host's `conversation.composer.dock` and `settings.section` slot names — a major DSH update may require adapting
 - New predictions consume quota on the selected model; cache hits don't call the model
 - Restoring after a Host restart requires a profile directory and a way for DSH to validate the round. For sessions not loaded in the Host, this uses DSH's optional read-only session query service. If validation is unavailable, the plugin does not reuse the saved text. Running multiple Host processes against the same profile concurrently is not supported by this cache.

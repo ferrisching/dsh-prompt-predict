@@ -6,14 +6,15 @@ profile and a browser.
 
 | Command | Scope | Current count |
 |---|---|---|
-| `npm test` | Host logic + client rendering | 191 host + 262 client |
-| `npm run test:smoke` | Real DSH via disposable profile, mock LLM and headless Edge/CDP | 23 checks on 0.2.2-rc.5 |
+| `npm test` | Host logic + client rendering | 191 host + 267 client |
+| `npm run test:smoke` | Real DSH via disposable profile, mock LLM and headless Edge/CDP | 26 checks on 0.3.0-rc.4 |
 | `npm run test:sidebar` | Opt-in probe: real DSH + `dsh-better-sidebar`, prints sidebar DOM | diagnostic, no ghost assertion |
 
 ## Verification history
 
 | Date | Plugin | DSH | Real-DSH smoke |
 |---|---|---|---|
+| 2026-12-18 | 0.2.26 | 0.3.0-rc.4 (desktop) | 26/26 pass |
 | 2026-11-24 | pending-restore branch (based on 0.2.22) | 0.2.2-rc.5 (Windows, headless Edge) | 23/23 pass, including same-round restore and suppression |
 | 2026-12-13 | 0.2.25 | 0.3.0-rc.1 (desktop) | 23/23 pass |
 | 2026-12-10 | 0.2.24 | 0.2.2-rc.5 (desktop) | 23/23 pass |
@@ -60,6 +61,7 @@ Covered checks include:
 
 - a real reply produces a ghost;
 - an unhandled suggestion survives page reload verbatim, with a confirmed cache hit and no extra prediction call;
+- a simulated startup overlay covers the editor during restoration. Removing it reveals only the suggestion, and Esc restores the native placeholder.
 - Tab is ignored while another input is focused, accepted inside the composer;
 - after Tab or Esc, a reload with an empty composer gets a same-round suppression response, shows no ghost and makes no prediction call; sending a new message starts automatic predictions again;
 - reroll, ↓ and ↑ switching, pause/resume;
